@@ -1,0 +1,25 @@
+name: 바다 자료 받기
+on:
+  schedule:
+    - cron: "40 20 * * *"   # 매일 05:40 (한국)
+    - cron: "40 8 * * *"    # 매일 17:40 (한국)
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python fetch.py
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+      - run: |
+          git config user.name "mulddae-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs
+          git diff --cached --quiet || git commit -m "자료 갱신"
+          git push
