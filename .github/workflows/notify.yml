@@ -1,0 +1,26 @@
+name: 내일 물때 알림
+on:
+  schedule:
+    - cron: "30 9 * * *"   # 매일 18:30 (한국). 대량 발송은 밤 9시 넘으면 토스가 다음 날 아침으로 미룬다.
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "send=실제 발송, check=인증서·목록만 확인(안 보냄)"
+        default: check
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: python notify.py ${{ github.event.inputs.mode == 'check' && '--check' || '' }}
+        env:
+          ALERT_URL: ${{ secrets.ALERT_URL }}
+          LIST_TOKEN: ${{ secrets.LIST_TOKEN }}
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          MTLS_CERT: ${{ secrets.MTLS_CERT }}
+          MTLS_KEY: ${{ secrets.MTLS_KEY }}
+          TEMPLATE_CODE: mulddae-note-tomorrow
