@@ -101,7 +101,7 @@ def main():
         return
     with tempfile.TemporaryDirectory() as d:
         cf, kf = cert_files(d)
-        code = os.environ.get("TEMPLATE_CODE", "mulddae-note-tomorrow")
+        code = os.environ.get("TEMPLATE_CODE", "mulddae-note-mulddae-note-tomorrow")
         for i in range(0, len(ctx), 2500):
             r = requests.post(SEND_API, json={"templateSetCode": code, "contextList": ctx[i:i + 2500]},
                               cert=(cf, kf), timeout=60)

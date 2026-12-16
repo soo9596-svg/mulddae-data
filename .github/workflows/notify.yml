@@ -23,4 +23,4 @@ jobs:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           MTLS_CERT: ${{ secrets.MTLS_CERT }}
           MTLS_KEY: ${{ secrets.MTLS_KEY }}
-          TEMPLATE_CODE: mulddae-note-tomorrow
+          TEMPLATE_CODE: mulddae-note-mulddae-note-tomorrow
