@@ -1,7 +1,7 @@
 """물때노트 '내일 물때' 알림 보내기. 매일 저녁 GitHub 자동 작업이 돌린다.
 
 1. 알림 신청 목록을 Cloudflare(ALERT_URL/list)에서 받는다. 익명 키와 항구 번호뿐이다.
-2. 신청된 항구마다 내일 만조·간조 시각을 공공데이터 조석예보(15156018)에서 받는다.
+2. 신청된 항구마다 내일 만조·간조 시각을 tide/ 물때표(앱과 같은 것)에서 읽는다. 없으면 공공데이터 조석예보(15156018).
 3. 앱인토스 대량 발송 API 로 보낸다 (mTLS 인증서 필요, 밤 9시~아침 8시는 토스가 보류한다).
 
 환경변수: ALERT_URL, LIST_TOKEN, DATA_GO_KR_KEY, MTLS_CERT, MTLS_KEY (PEM 글자 그대로), TEMPLATE_CODE
@@ -34,6 +34,16 @@ def subs():
 
 
 def tide(st, day):
+    # 앱에 든 것과 같은 물때표(tide/DT_xxxx.json, 2027-12-31 까지)를 먼저 본다. 앱 화면과 시각이 꼭 같아진다.
+    f = os.path.join(os.path.dirname(__file__), "tide", st + ".json")
+    if os.path.exists(f):
+        ev = json.load(open(f, encoding="utf-8")).get(day.strftime("%Y-%m-%d"))
+        if ev and 2 <= len(ev) <= 4:
+            return [(t, k) for t, k in ev]
+    return tide_api(st, day)
+
+
+def tide_api(st, day):
     key = os.environ["DATA_GO_KR_KEY"]
     key = key if "%" in key else quote(key, safe="")
     url = "%s?serviceKey=%s&type=json&numOfRows=20&pageNo=1&obsCode=%s&reqDate=%s" % (TIDE_API, key, st, day.strftime("%Y%m%d"))
