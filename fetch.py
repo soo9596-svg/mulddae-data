@@ -93,6 +93,27 @@ def seasplit():
     return sorted(pts.values(), key=lambda p: p["name"])
 
 
+def warn():
+    """기상청 기상특보 현황(getPwnStatus)에서 지금 발효 중인 특보와 구역만 뽑는다.
+    t6 글은 'o 풍랑주의보 : 서해중부먼바다, ...' 처럼 줄마다 특보 하나씩 온다."""
+    import re
+    q = {"serviceKey": KEY, "dataType": "JSON", "pageNo": 1, "numOfRows": 10}
+    url = "https://apis.data.go.kr/1360000/WthrWrnInfoService/getPwnStatus?" + urllib.parse.urlencode(q)
+    with urllib.request.urlopen(url, timeout=40) as r:
+        j = json.loads(r.read().decode("utf-8"))
+    head = (j.get("response") or {}).get("header") or {}
+    if head.get("resultCode") not in ("00", "03"):  # 03 = 자료 없음(특보 없음)
+        raise SystemExit("특보 실패: %s" % head)
+    items = (((j.get("response") or {}).get("body") or {}).get("items") or {}).get("item") or []
+    out = []
+    for it in items[:1]:
+        for line in re.split(r"[\r\n]+", it.get("t6") or ""):
+            m = re.match(r"\s*o\s*(\S+(?:주의보|경보))\s*:\s*(.+)", line)
+            if m:
+                out.append({"kind": m.group(1), "areas": m.group(2).strip(), "tm": it.get("tmFc")})
+    return out
+
+
 def save(name, points):
     kst = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)
     body = {"updated": kst.strftime("%Y-%m-%d %H:%M"), "source": "국립해양조사원", "points": points}
@@ -105,6 +126,9 @@ if __name__ == "__main__":
     if not KEY:
         sys.exit("DATA_GO_KR_KEY 가 없습니다")
     os.makedirs(OUT, exist_ok=True)
+    if "--warn" in sys.argv:  # 특보만 (매시간)
+        save("warn.json", warn())
+        sys.exit(0)
     save("fishing.json", fishing())
     try:
         save("mudflat.json", mudflat())
