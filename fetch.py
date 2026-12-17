@@ -75,6 +75,24 @@ def mudflat():
     return sorted(pts.values(), key=lambda p: p["name"])
 
 
+def seasplit():
+    """바다 갈라짐(바닷길) 열리는 시각. 한 날에 두 번 열리기도 한다."""
+    rows = get_all("fcstSeaSplitv2/GetFcstSeaSplitApiServicev2", {})
+    pts = {}
+    for x in rows:
+        name = x["splocPstnNm"]
+        p = pts.setdefault(name, {"name": name, "lat": x["lat"], "lon": x["lot"], "days": {}})
+        p["days"].setdefault(x["predcYmd"], []).append({
+            "from": x.get("splocBgngDt"), "to": x.get("splocEndDt"),
+            "wind": [x.get("minWspd"), x.get("maxWspd")],
+            "weather": x.get("weather"), "index": x.get("totalIndex"),
+        })
+    for p in pts.values():
+        for d in p["days"].values():
+            d.sort(key=lambda w: w["from"] or "")
+    return sorted(pts.values(), key=lambda p: p["name"])
+
+
 def save(name, points):
     kst = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)
     body = {"updated": kst.strftime("%Y-%m-%d %H:%M"), "source": "국립해양조사원", "points": points}
@@ -92,3 +110,7 @@ if __name__ == "__main__":
         save("mudflat.json", mudflat())
     except Exception as e:  # noqa: BLE001  갯벌은 없어도 낚시는 올린다
         print("갯벌 실패:", e)
+    try:
+        save("seasplit.json", seasplit())
+    except Exception as e:  # noqa: BLE001
+        print("바닷길 실패:", e)
