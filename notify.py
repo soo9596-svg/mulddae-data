@@ -119,6 +119,8 @@ def main():
     people = subs()
     print("신청", len(people), "명, 내일", tomorrow)
     if not people:
+        if not DRY:
+            mark(str(tomorrow))  # 보낼 사람이 없으면 오늘 일은 끝
         return
     by = {}
     for p in people:
