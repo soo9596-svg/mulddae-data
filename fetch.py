@@ -11,24 +11,34 @@ BASE = "https://apis.data.go.kr/1192136"
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs")
 
 
+WAITS = (10, 20, 40, 60)  # 실패하면 이만큼(초) 쉬고 다시 — 모두 5번 시도
+
+
+def get_json(url, head_of, ok):
+    """공공데이터 서버는 가끔 답이 없거나 오류를 준다. 몇 번 다시 물어본 뒤에만 포기한다."""
+    for attempt in range(len(WAITS) + 1):
+        try:
+            with urllib.request.urlopen(url, timeout=40) as r:
+                j = json.loads(r.read().decode("utf-8"))
+            head = head_of(j) or {}
+            if head.get("resultCode") in ok:
+                return j
+            why = "응답 코드 %s" % head
+        except Exception as e:  # noqa: BLE001
+            why = "%s: %s" % (type(e).__name__, e)
+        print("시도 %d 실패 - %s" % (attempt + 1, why), flush=True)
+        if attempt < len(WAITS):
+            time.sleep(WAITS[attempt])
+    raise RuntimeError("자료를 못 받음 - %s" % why)
+
+
 def get_all(path, extra):
     rows, page = [], 1
     while page < 20:
         q = {"serviceKey": KEY, "type": "json", "pageNo": page, "numOfRows": 300}
         q.update(extra)
         url = "%s/%s?%s" % (BASE, path, urllib.parse.urlencode(q))
-        for attempt in range(3):
-            try:
-                with urllib.request.urlopen(url, timeout=40) as r:
-                    j = json.loads(r.read().decode("utf-8"))
-                break
-            except Exception as e:  # noqa: BLE001
-                if attempt == 2:
-                    raise
-                time.sleep(5)
-        head = j.get("header") or {}
-        if head.get("resultCode") != "00":
-            raise SystemExit("%s 실패: %s" % (path, head))
+        j = get_json(url, lambda j: j.get("header"), ("00",))
         items = ((j.get("body") or {}).get("items") or {}).get("item") or []
         rows += items
         if len(items) < 300:
@@ -99,11 +109,8 @@ def warn():
     import re
     q = {"serviceKey": KEY, "dataType": "JSON", "pageNo": 1, "numOfRows": 10}
     url = "https://apis.data.go.kr/1360000/WthrWrnInfoService/getPwnStatus?" + urllib.parse.urlencode(q)
-    with urllib.request.urlopen(url, timeout=40) as r:
-        j = json.loads(r.read().decode("utf-8"))
-    head = (j.get("response") or {}).get("header") or {}
-    if head.get("resultCode") not in ("00", "03"):  # 03 = 자료 없음(특보 없음)
-        raise SystemExit("특보 실패: %s" % head)
+    # 03 = 자료 없음(특보 없음)
+    j = get_json(url, lambda j: (j.get("response") or {}).get("header"), ("00", "03"))
     items = (((j.get("response") or {}).get("body") or {}).get("items") or {}).get("item") or []
     out = []
     for it in items[:1]:
