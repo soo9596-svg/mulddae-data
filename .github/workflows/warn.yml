@@ -6,20 +6,34 @@ on:
 permissions:
   contents: write
 jobs:
-  warn:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python fetch.py --warn
-        env:
-          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-      - run: |
-          git config user.name "mulddae-bot"
-          git config user.email "actions@users.noreply.github.com"
-          git add docs
-          git diff --cached --quiet || git commit -m "특보 갱신"
-          git pull --rebase -q || true
-          git push
+  try1:
+    uses: ./.github/workflows/get.yml
+    with:
+      args: "--warn"
+      message: "특보 갱신"
+    secrets: inherit
+  try2:
+    needs: try1
+    if: needs.try1.outputs.ok != 'true'
+    uses: ./.github/workflows/get.yml
+    with:
+      args: "--warn"
+      message: "특보 갱신"
+    secrets: inherit
+  try3:
+    needs: try2
+    if: needs.try2.outputs.ok != 'true'
+    uses: ./.github/workflows/get.yml
+    with:
+      args: "--warn"
+      message: "특보 갱신"
+    secrets: inherit
+  try4:
+    needs: try3
+    if: needs.try3.outputs.ok != 'true'
+    uses: ./.github/workflows/get.yml
+    with:
+      args: "--warn"
+      message: "특보 갱신"
+      last: true
+    secrets: inherit

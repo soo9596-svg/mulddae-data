@@ -11,7 +11,7 @@ BASE = "https://apis.data.go.kr/1192136"
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs")
 
 
-WAITS = (10, 20, 40, 60)  # 실패하면 이만큼(초) 쉬고 다시 — 모두 5번 시도
+WAITS = (5,)  # 실패하면 이만큼(초) 쉬고 한 번 더. 그래도 안 되면 새 컴퓨터에서 다시 받는다(get.yml)
 
 
 def get_json(url, head_of, ok):

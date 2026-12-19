@@ -1,0 +1,45 @@
+name: 자료 받기 (한 번)
+# GitHub 컴퓨터에 따라 공공데이터 서버에 아예 연결되지 않을 때가 있다.
+# 그래서 못 받으면 부르는 쪽(warn.yml, fetch.yml)이 새 컴퓨터로 이것을 다시 부른다.
+on:
+  workflow_call:
+    inputs:
+      args:
+        type: string
+        default: ""
+      message:
+        type: string
+        required: true
+      last:            # 마지막 시도면 실패로 끝내 메일이 오게 한다
+        type: boolean
+        default: false
+    outputs:
+      ok:
+        value: ${{ jobs.get.outputs.ok }}
+jobs:
+  get:
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.save.outputs.ok }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: fetch
+        continue-on-error: ${{ !inputs.last }}
+        run: python fetch.py ${{ inputs.args }}
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+      - id: save
+        if: steps.fetch.outcome == 'success'
+        env:
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          git config user.name "mulddae-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs
+          git diff --cached --quiet || git commit -m "$MESSAGE"
+          git pull --rebase -q || true   # 다른 자료 갱신과 겹쳐도 올라가게
+          git push
+          echo "ok=true" >> "$GITHUB_OUTPUT"
