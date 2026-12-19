@@ -2,16 +2,25 @@ name: 내일 물때 알림
 on:
   schedule:
     - cron: "30 9 * * *"   # 매일 18:30 (한국). 대량 발송은 밤 9시 넘으면 토스가 다음 날 아침으로 미룬다.
+  push:
+    branches: [main]
+    paths: [trigger/notify.txt]   # PC 예약(tools/miniapp_push.py)이 올린다. push 는 바로 돈다
   workflow_dispatch:
     inputs:
       mode:
         description: "send=실제 발송, check=인증서·목록만 확인(안 보냄)"
         default: check
+permissions:
+  contents: write
+concurrency:
+  group: notify   # 겹쳐 돌지 않게
 jobs:
   notify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main   # 줄 서 있던 작업도 가장 새 state/sent.json 을 본다
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -24,3 +33,13 @@ jobs:
           MTLS_CERT: ${{ secrets.MTLS_CERT }}
           MTLS_KEY: ${{ secrets.MTLS_KEY }}
           TEMPLATE_CODE: mulddae-note-mulddae-note-tomorrow
+      - if: always()
+        run: |
+          [ -d state ] || exit 0
+          git config user.name "notify-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add state
+          git diff --cached --quiet && exit 0
+          git commit -m "알림 보냄 기록"
+          for i in 1 2 3 4; do git push && exit 0; git pull --rebase; sleep 3; done
+          exit 1

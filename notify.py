@@ -26,6 +26,26 @@ CHECK = "--check" in sys.argv
 VERIFY_API = "https://apps-in-toss-api.toss.im/api-partner/v1/apps-in-toss/users/anon-key/verify"
 
 
+STATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "state", "sent.json")
+
+
+def sent():
+    """마지막으로 알림을 보낸 내일 날짜. PC 예약과 GitHub 예비 예약이 겹쳐도 두 번 보내지 않는다."""
+    try:
+        return json.load(open(STATE, encoding="utf-8"))["last"]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def mark(v):
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    json.dump({"last": v}, open(STATE, "w", encoding="utf-8"))
+
+
+def now_kst():
+    return dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)
+
+
 def subs():
     r = requests.get(os.environ["ALERT_URL"].rstrip("/") + "/list",
                      headers={"Authorization": "Bearer " + os.environ["LIST_TOKEN"]}, timeout=30)
@@ -89,6 +109,13 @@ def main():
     if CHECK:
         check()
     tomorrow = (dt.datetime.utcnow() + dt.timedelta(hours=9)).date() + dt.timedelta(days=1)
+    if not DRY:
+        if sent() == str(tomorrow):
+            print(tomorrow, "물때는 이미 보냄")
+            return
+        if os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch" and not 17 <= now_kst().hour < 21:
+            print("저녁(17~21시)이 아니라 건너뜀. 자정을 넘기면 '내일' 이 하루 밀린다", now_kst())
+            return
     people = subs()
     print("신청", len(people), "명, 내일", tomorrow)
     if not people:
@@ -119,8 +146,9 @@ def main():
             s = j.get("success") or {}
             print("  보냄 HTTP", r.status_code, j.get("resultType"), "메시지", s.get("msgCount"), "푸시", s.get("sentPushCount"),
                   (j.get("error") or ""))
-            if r.status_code >= 400:
+            if r.status_code >= 400 or j.get("resultType") != "SUCCESS":
                 sys.exit(1)
+            mark(str(tomorrow))  # 한 묶음이라도 나갔으면 다시 보내지 않는다
 
 
 if __name__ == "__main__":
