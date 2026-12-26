@@ -1,4 +1,6 @@
 name: 바다 자료 받기
+# 제때 받기는 Cloudflare 시계(workflow_dispatch)가 한다. 아래 예약은 늦게 도는 예비라
+# 8시간 안에 받은 자료가 있으면 건너뛴다(--if-old).
 on:
   schedule:
     - cron: "40 20 * * *"   # 매일 05:40 (한국)
@@ -10,6 +12,7 @@ jobs:
   try1:
     uses: ./.github/workflows/get.yml
     with:
+      args: ${{ github.event_name == 'schedule' && '--if-old' || '' }}
       message: "자료 갱신"
     secrets: inherit
   try2:
@@ -17,6 +20,7 @@ jobs:
     if: needs.try1.outputs.ok != 'true'
     uses: ./.github/workflows/get.yml
     with:
+      args: ${{ github.event_name == 'schedule' && '--if-old' || '' }}
       message: "자료 갱신"
     secrets: inherit
   try3:
@@ -24,6 +28,7 @@ jobs:
     if: needs.try2.outputs.ok != 'true'
     uses: ./.github/workflows/get.yml
     with:
+      args: ${{ github.event_name == 'schedule' && '--if-old' || '' }}
       message: "자료 갱신"
     secrets: inherit
   try4:
@@ -31,6 +36,7 @@ jobs:
     if: needs.try3.outputs.ok != 'true'
     uses: ./.github/workflows/get.yml
     with:
+      args: ${{ github.event_name == 'schedule' && '--if-old' || '' }}
       message: "자료 갱신"
       last: true
     secrets: inherit

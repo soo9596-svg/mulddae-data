@@ -129,12 +129,32 @@ def save(name, points):
     print(name, len(points), "곳")
 
 
+FRESH_HOURS = 8  # 예비 실행(GitHub 예약)은 자료가 이보다 새것이면 건너뛴다
+
+
+def is_fresh(now=None):
+    """세 자료가 모두 FRESH_HOURS 안에 받은 것인가. 하나라도 없거나 못 읽으면 아니다."""
+    now = now or dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) + dt.timedelta(hours=9)
+    try:
+        for name in ("fishing.json", "mudflat.json", "seasplit.json"):
+            with open(os.path.join(OUT, name), encoding="utf-8") as f:
+                got = dt.datetime.strptime(json.load(f)["updated"], "%Y-%m-%d %H:%M")
+            if now - got >= dt.timedelta(hours=FRESH_HOURS):
+                return False
+    except (OSError, ValueError, KeyError):
+        return False
+    return True
+
+
 if __name__ == "__main__":
     if not KEY:
         sys.exit("DATA_GO_KR_KEY 가 없습니다")
     os.makedirs(OUT, exist_ok=True)
     if "--warn" in sys.argv:  # 특보만 (매시간)
         save("warn.json", warn())
+        sys.exit(0)
+    if "--if-old" in sys.argv and is_fresh():
+        print("최근에 받은 자료가 있어 건너뜀")
         sys.exit(0)
     save("fishing.json", fishing())
     try:
