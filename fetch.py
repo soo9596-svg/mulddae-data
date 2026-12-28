@@ -132,14 +132,17 @@ def save(name, points):
 FRESH_HOURS = 8  # 예비 실행(GitHub 예약)은 자료가 이보다 새것이면 건너뛴다
 
 
-def is_fresh(now=None):
-    """세 자료가 모두 FRESH_HOURS 안에 받은 것인가. 하나라도 없거나 못 읽으면 아니다."""
+WARN_FRESH_HOURS = 1.7  # 특보는 매시간 받고, 앱은 3시간 넘은 특보를 숨긴다
+
+
+def is_fresh(now=None, names=("fishing.json", "mudflat.json", "seasplit.json"), limit=FRESH_HOURS):
+    """자료가 모두 limit 시간 안에 받은 것인가. 하나라도 없거나 못 읽으면 아니다."""
     now = now or dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) + dt.timedelta(hours=9)
     try:
-        for name in ("fishing.json", "mudflat.json", "seasplit.json"):
+        for name in names:
             with open(os.path.join(OUT, name), encoding="utf-8") as f:
                 got = dt.datetime.strptime(json.load(f)["updated"], "%Y-%m-%d %H:%M")
-            if now - got >= dt.timedelta(hours=FRESH_HOURS):
+            if now - got >= dt.timedelta(hours=limit):
                 return False
     except (OSError, ValueError, KeyError):
         return False
@@ -151,7 +154,14 @@ if __name__ == "__main__":
         sys.exit("DATA_GO_KR_KEY 가 없습니다")
     os.makedirs(OUT, exist_ok=True)
     if "--warn" in sys.argv:  # 특보만 (매시간)
-        save("warn.json", warn())
+        try:
+            save("warn.json", warn())
+        except RuntimeError as e:
+            # 한 번 빠진 것은 다음 시각에 메워진다. 두 번 이어 못 받으면 실패로 끝내 메일이 오게 한다.
+            if "--soft" in sys.argv and is_fresh(names=("warn.json",), limit=WARN_FRESH_HOURS):
+                print("::warning::이번 특보는 못 받음, 직전 자료를 그대로 둠 -", e)
+                sys.exit(0)
+            raise
         sys.exit(0)
     if "--if-old" in sys.argv and is_fresh():
         print("최근에 받은 자료가 있어 건너뜀")

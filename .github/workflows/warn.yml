@@ -33,7 +33,7 @@ jobs:
     if: needs.try3.outputs.ok != 'true'
     uses: ./.github/workflows/get.yml
     with:
-      args: "--warn"
+      args: "--warn --soft"   # 직전 자료가 새것이면 실패 메일 없이 넘어간다
       message: "특보 갱신"
       last: true
     secrets: inherit
